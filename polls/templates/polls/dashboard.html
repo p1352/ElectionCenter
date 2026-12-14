@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <title>ElectionCenter — Présidentielle 2027</title>
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'polls/css/styles.css' %}">
+</head>
+<body>
+    <div class="app-shell">
+        <header class="topbar">
+            <div class="brand">
+                <div class="brand-mark">EC</div>
+                <div>
+                    <h1>ElectionCenter</h1>
+                    <p>Observatoire des sondages — Présidentielle 2027</p>
+                </div>
+            </div>
+            <div class="actions">
+                <div class="data-status" id="dataStatus">Chargement des données…</div>
+                <button class="primary-button" id="updateButton" type="button">
+                    <span class="button-icon">↻</span>
+                    Mettre à jour depuis data.gouv
+                </button>
+            </div>
+        </header>
+
+        <main>
+            <section class="hero-grid" id="predictionHero">
+                <article class="hero-card winner-card">
+                    <span class="eyebrow">Projection neuronale du second tour</span>
+                    <h2 id="winnerName">—</h2>
+                    <p id="winnerProbability">En attente de données</p>
+                </article>
+                <article class="hero-card">
+                    <span class="eyebrow">Finalistes projetés</span>
+                    <h3 id="finalistA">—</h3>
+                    <h3 id="finalistB">—</h3>
+                    <p class="muted" id="firstRoundScores">—</p>
+                </article>
+                <article class="hero-card">
+                    <span class="eyebrow">Moteur PyTorch</span>
+                    <h3 id="torchDevice">—</h3>
+                    <p class="muted" id="torchVersion">—</p>
+                    <p class="muted" id="trainingDate">—</p>
+                </article>
+                <article class="hero-card">
+                    <span class="eyebrow">Calendrier officiel</span>
+                    <h3 id="firstRoundDate">—</h3>
+                    <h3 id="secondRoundDate">—</h3>
+                    <p class="muted">1er et 2nd tours</p>
+                </article>
+            </section>
+
+            <section class="notice" id="modelNotice">
+                Les projections sont calculées uniquement après import des données réelles. Elles représentent une estimation statistique à partir des sondages publiés, pas un résultat officiel ou certain.
+            </section>
+
+            <nav class="tabs" aria-label="Navigation des analyses">
+                <button class="tab active" data-tab="overview">Vue d'ensemble</button>
+                <button class="tab" data-tab="methods">Méthodologies</button>
+                <button class="tab" data-tab="evolution">Évolutions</button>
+                <button class="tab" data-tab="model">Modèle PyTorch</button>
+                <button class="tab" data-tab="duels">Duels du second tour</button>
+                <button class="tab" data-tab="sources">Sources & qualité</button>
+            </nav>
+
+            <section class="tab-panel active" id="panel-overview">
+                <div class="section-heading">
+                    <div>
+                        <span class="eyebrow">Méthode consolidée</span>
+                        <h2>Pondération combinée — échantillon × proximité temporelle</h2>
+                    </div>
+                    <p id="combinedWindow" class="muted"></p>
+                </div>
+                <div class="grid-two">
+                    <div class="card chart-card">
+                        <canvas id="combinedChart" height="380"></canvas>
+                    </div>
+                    <div class="card table-card">
+                        <h3>Classement actuel</h3>
+                        <div class="table-wrap"><table id="combinedTable"></table></div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="tab-panel" id="panel-methods">
+                <div class="section-heading">
+                    <div>
+                        <span class="eyebrow">Comparaison</span>
+                        <h2>Quatre méthodologies de lecture des sondages</h2>
+                    </div>
+                    <p class="muted">Les valeurs sont des intentions de vote moyennes en points, calculées candidat par candidat selon les hypothèses où il ou elle est testé(e).</p>
+                </div>
+                <div class="method-grid" id="methodCards"></div>
+            </section>
+
+            <section class="tab-panel" id="panel-evolution">
+                <div class="section-heading">
+                    <div>
+                        <span class="eyebrow">Dynamiques</span>
+                        <h2>Évolution des intentions de vote</h2>
+                    </div>
+                    <p class="muted">Courbes calculées à partir des observations importées, puis comparaison avec les moyennes mensuelles publiées via l’API tabulaire.</p>
+                </div>
+                <div class="grid-two">
+                    <div class="card chart-card">
+                        <h3>Moyennes mensuelles calculées</h3>
+                        <canvas id="monthlyChart" height="360"></canvas>
+                    </div>
+                    <div class="card chart-card">
+                        <h3>Moyennes mensuelles pondérées par échantillon</h3>
+                        <canvas id="monthlySampleChart" height="360"></canvas>
+                    </div>
+                    <div class="card chart-card">
+                        <h3>Tendance glissante pondérée temporellement</h3>
+                        <canvas id="rollingChart" height="360"></canvas>
+                    </div>
+                </div>
+                <div class="card chart-card full-width">
+                    <h3>Moyennes mensuelles publiées par l'API tabulaire</h3>
+                    <canvas id="apiMonthlyChart" height="340"></canvas>
+                </div>
+            </section>
+
+            <section class="tab-panel" id="panel-model">
+                <div class="section-heading">
+                    <div>
+                        <span class="eyebrow">Réseaux de neurones</span>
+                        <h2>Projection du premier et du second tour</h2>
+                    </div>
+                    <p class="muted" id="modelSummary"></p>
+                </div>
+                <div class="grid-two">
+                    <div class="card chart-card">
+                        <h3>Projection du premier tour</h3>
+                        <canvas id="predictionChart" height="390"></canvas>
+                    </div>
+                    <div class="card">
+                        <h3>Performances de validation</h3>
+                        <div id="metricsList" class="metrics-list"></div>
+                    </div>
+                </div>
+                <div class="grid-two">
+                    <div class="card table-card">
+                        <h3>Détail des projections candidat·e·s</h3>
+                        <div class="table-wrap"><table id="predictionTable"></table></div>
+                    </div>
+                    <div class="card">
+                        <h3>Matrice des duels simulés</h3>
+                        <div id="pairwiseMatrix" class="pairwise-matrix"></div>
+                    </div>
+                </div>
+                <div class="card methodology-card">
+                    <h3>Protocole du modèle</h3>
+                    <p>
+                        Deux réseaux PyTorch sont entraînés à chaque mise à jour. Le premier apprend la relation entre l’état récent des sondages, leur tendance, leur volatilité, l’échantillon, la proximité de l’élection et les intentions observées au premier tour. Le second apprend les rapports de force mesurés dans les duels de second tour publiés à partir de l’écart de premier tour et de la proximité du scrutin, les embeddings candidats étant neutralisés pour éviter la sur-extrapolation de duels rares ; à l’inférence, l’état de premier tour est remplacé par la projection neuronale du 18 avril 2027. Les exemples sont séparés chronologiquement pour estimer une erreur de validation, puis les modèles finaux sont réentraînés sur l’intégralité des observations réelles. Enfin, 4 000 simulations Monte Carlo rééchantillonnent les erreurs de validation du modèle de premier tour et les verdicts probabilistes des duels afin d’estimer les fréquences de qualification et de victoire. Les scores bruts de premier tour sont des points projetés dans des hypothèses de candidature hétérogènes : ils ne sont pas additionnables à 100 %. Les duels sont réévalués à partir des scores simulés, puis calibrés avec les duels récents publiés par l’API lorsque ceux-ci existent (poids croissant jusqu’à huit sondages). En revanche, les bruits de premier tour sont rééchantillonnés indépendamment entre candidats : cette approximation ne capture ni les corrélations internes à un même sondage ni les retraits ou entrées en campagne futurs.
+                    </p>
+                    <p class="warning-text">
+                        L’élection de 2027 n’ayant pas encore eu lieu, il n’existe aucune étiquette réelle du résultat futur. Le modèle projette donc les rapports de force mesurés par les sondages ; il ne prétend pas connaître le résultat réel à venir.
+                    </p>
+                </div>
+            </section>
+
+            <section class="tab-panel" id="panel-duels">
+                <div class="section-heading">
+                    <div>
+                        <span class="eyebrow">API tabulaire</span>
+                        <h2>Duels de second tour publiés</h2>
+                    </div>
+                    <p class="muted">Moyennes des duels publiées par la ressource « Duels de second tour » sur la fenêtre récente.</p>
+                </div>
+                <div class="grid-two">
+                    <div class="card chart-card"><canvas id="duelsChart" height="390"></canvas></div>
+                    <div class="card table-card">
+                        <h3>Duels observés</h3>
+                        <div class="table-wrap"><table id="duelsTable"></table></div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="tab-panel" id="panel-sources">
+                <div class="section-heading">
+                    <div>
+                        <span class="eyebrow">Traçabilité</span>
+                        <h2>Sources, imports et limites</h2>
+                    </div>
+                </div>
+                <div class="stats-grid" id="sourceStats"></div>
+                <div class="grid-two">
+                    <div class="card table-card">
+                        <h3>Moyenne officielle API — 45 derniers jours</h3>
+                        <div class="table-wrap"><table id="apiCurrentTable"></table></div>
+                    </div>
+                    <div class="card">
+                        <h3>Journal du dernier import</h3>
+                        <pre id="importLog" class="import-log"></pre>
+                    </div>
+                </div>
+                <div class="card methodology-card">
+                    <h3>Attribution et limites</h3>
+                    <p>
+                        Données tabulaires : data.gouv.fr, jeu « Sondages présidentielle 2027 : moyenne des intentions de vote au premier tour et duels du second tour ». Historique brut : jeu data.gouv « Sondages d'intentions de vote à la présidentielle 2027 » — Data: Contexte, licence ODbL.
+                    </p>
+                    <p>
+                        Les candidat·e·s ne sont pas toujours testé·e·s dans les mêmes hypothèses. Les moyennes ne sont donc pas des parts de voix additionnables à 100 % : elles comparent la manière dont chaque personne performe dans les configurations où elle apparaît. Pour éviter les artefacts dus à une mesure isolée, les classements de méthodologie exigent au moins trois observations et deux instituts distincts sur la fenêtre récente.
+                    </p>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <div class="loading-overlay hidden" id="loadingOverlay">
+        <div class="loader"></div>
+        <strong>Import data.gouv et entraînement PyTorch en cours…</strong>
+        <span>Cette opération peut prendre quelques instants.</span>
+    </div>
+
+    <script src="{% static 'polls/js/dashboard.js' %}"></script>
+</body>
+</html>
